@@ -66,13 +66,11 @@ func (s *Importer) Import(ctx context.Context, req ImportRequest) (model.ImportR
 		return model.ImportResult{}, &ValidationError{Message: err.Error()}
 	}
 
-	// base name: ?table=... OR filename
 	baseName := req.TableNameHint
 	if strings.TrimSpace(baseName) == "" {
 		baseName = strings.TrimSuffix(filepath.Base(req.Filename), ext)
 	}
 
-	// IMPORTANT: each import creates a new table
 	tableName := uniqueTableName(baseName)
 
 	columns, inferredRows, err := inferColumns(header, rows)
@@ -187,7 +185,6 @@ func uniqueTableName(base string) string {
 
 	ts := time.Now().UTC().Format("20060102_150405")
 
-	// random suffix: 3 bytes => 6 hex chars
 	var b [3]byte
 	_, _ = rand.Read(b[:])
 	sfx := hex.EncodeToString(b[:])

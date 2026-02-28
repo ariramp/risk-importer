@@ -91,12 +91,10 @@
             resultBox.textContent = JSON.stringify(data, null, 2);
 
             if (response.ok) {
-                // reset inputs after successful import
                 tableInput.value = "";
                 fileInput.value = "";
             }
 
-            // auto refresh list after import attempt
             await refreshTables();
         } catch (err) {
             resultBox.textContent = "Ошибка: " + err;

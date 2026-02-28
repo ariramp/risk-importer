@@ -19,7 +19,6 @@ func NewRouter(importer *service.Importer, logger *zap.Logger) http.Handler {
 		_, _ = w.Write([]byte("ok"))
 	})
 
-	// UI page
 	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
 		path := filepath.Join("internal", "httpapi", "static", "index.html")
 		http.ServeFile(w, r, path)

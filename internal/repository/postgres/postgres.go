@@ -142,7 +142,6 @@ func (r *Repo) GetTableData(ctx context.Context, schema, table string, limit, of
 		offset = 0
 	}
 
-	// Build safe query with identifier sanitize
 	q := fmt.Sprintf("SELECT * FROM %s LIMIT $1 OFFSET $2", pgx.Identifier{schema, table}.Sanitize())
 
 	rows, err := r.pool.Query(ctx, q, limit, offset)
@@ -163,7 +162,7 @@ func (r *Repo) GetTableData(ctx context.Context, schema, table string, limit, of
 		if err != nil {
 			return nil, nil, err
 		}
-		// Values() returns []any already
+
 		outRows = append(outRows, values)
 	}
 

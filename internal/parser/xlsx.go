@@ -19,7 +19,6 @@ func ParseXLSX(data []byte) (Table, error) {
 		return Table{}, fmt.Errorf("xlsx has no sheets")
 	}
 
-	// per task: first sheet is enough
 	sheet := sheets[0]
 
 	rows, err := f.GetRows(sheet)

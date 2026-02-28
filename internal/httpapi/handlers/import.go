@@ -25,7 +25,6 @@ func NewImportHandler(importer *service.Importer, logger *zap.Logger) *ImportHan
 func (h *ImportHandler) Import(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	// 64MB limit for multipart (can be adjusted)
 	if err := r.ParseMultipartForm(64 << 20); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid multipart form", err)
 		return

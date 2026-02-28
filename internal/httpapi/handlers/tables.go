@@ -19,7 +19,6 @@ func NewTablesHandler(importer *service.Importer, logger *zap.Logger) *TablesHan
 	return &TablesHandler{importer: importer, logger: logger}
 }
 
-// GET /tables
 func (h *TablesHandler) List(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -32,7 +31,6 @@ func (h *TablesHandler) List(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"schema": "imports", "tables": tables})
 }
 
-// GET /tables/{table}?limit=50&offset=0
 func (h *TablesHandler) Data(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -42,7 +40,7 @@ func (h *TablesHandler) Data(w http.ResponseWriter, r *http.Request) {
 
 	cols, rows, err := h.importer.GetTableData(ctx, table, limit, offset)
 	if err != nil {
-		// validation -> 400
+
 		if _, ok := err.(*service.ValidationError); ok {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 			return
