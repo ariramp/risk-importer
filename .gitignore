@@ -1,0 +1,16 @@
+# Go
+bin/
+*.exe
+*.test
+*.out
+
+# IDE
+.idea/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env

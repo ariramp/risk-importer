@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Risk Importer</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; background: #f5f6fa; }
+        .grid { display: grid; grid-template-columns: 600px 1fr; gap: 20px; align-items: start; }
+        .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        button { padding: 10px 15px; border: none; border-radius: 6px; background: #3b82f6; color: white; cursor: pointer; }
+        button:hover { background: #2563eb; }
+        button.secondary { background: #111827; }
+        button.secondary:hover { background: #0b1220; }
+        input[type="text"] { width: 100%; padding: 8px; margin: 6px 0 10px; box-sizing: border-box; }
+        pre { background: #111827; color: #22c55e; padding: 10px; border-radius: 8px; overflow: auto; }
+        .row { display: flex; gap: 10px; align-items: center; }
+        .muted { color: #6b7280; font-size: 12px; }
+        ul { padding-left: 18px; }
+        li { margin: 6px 0; display: flex; gap: 8px; align-items: center; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border: 1px solid #e5e7eb; padding: 8px; text-align: left; vertical-align: top; font-size: 13px; }
+        th { background: #f9fafb; }
+        .controls { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+        .controls input { width: 110px; }
+    </style>
+</head>
+<body>
+
+<div class="grid">
+    <div class="card">
+        <h2>Импорт CSV / XLSX</h2>
+
+        <label>Базовое имя таблицы (опционально):</label>
+        <input type="text" id="table" placeholder="clients">
+
+        <input type="file" id="file" accept=".csv,.xlsx"><br><br>
+
+        <div class="row">
+            <button onclick="upload()">Импортировать</button>
+            <button class="secondary" onclick="refreshTables()">Обновить список таблиц</button>
+        </div>
+
+        <p class="muted">После импорта создаётся новая таблица в схеме <b>imports</b> с уникальным именем.</p>
+
+        <h3>Результат импорта:</h3>
+        <pre id="result">Ожидание...</pre>
+    </div>
+
+    <div class="card">
+        <h2>Список созданных таблиц</h2>
+        <div class="controls">
+            <label>limit</label>
+            <input type="text" id="limit" value="50">
+            <label>offset</label>
+            <input type="text" id="offset" value="0">
+        </div>
+
+        <div id="tablesBlock">
+            <p class="muted">Загрузка списка...</p>
+        </div>
+
+        <h3>Данные таблицы:</h3>
+        <div id="tableData">
+            <p class="muted">Нажми «Посмотреть данные» у любой таблицы.</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    async function upload() {
+        const fileInput = document.getElementById("file");
+        const tableInput = document.getElementById("table");
+        const resultBox = document.getElementById("result");
+
+        if (!fileInput.files.length) {
+            alert("Выберите файл");
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("file", fileInput.files[0]);
+
+        const table = tableInput.value.trim();
+        const url = table ? `/import?table=${encodeURIComponent(table)}` : "/import";
+
+        resultBox.textContent = "Загрузка...";
+
+        try {
+            const response = await fetch(url, { method: "POST", body: formData });
+            const data = await response.json();
+            resultBox.textContent = JSON.stringify(data, null, 2);
+
+            if (response.ok) {
+                // reset inputs after successful import
+                tableInput.value = "";
+                fileInput.value = "";
+            }
+
+            // auto refresh list after import attempt
+            await refreshTables();
+        } catch (err) {
+            resultBox.textContent = "Ошибка: " + err;
+        }
+    }
+
+    async function refreshTables() {
+        const block = document.getElementById("tablesBlock");
+        block.innerHTML = `<p class="muted">Загрузка списка...</p>`;
+
+        try {
+            const res = await fetch("/tables");
+            const data = await res.json();
+
+            const tables = (data.tables || []);
+            if (!tables.length) {
+                block.innerHTML = `<p class="muted">Пока нет таблиц. Сделай импорт.</p>`;
+                return;
+            }
+
+            const ul = document.createElement("ul");
+
+            tables.forEach(t => {
+                const li = document.createElement("li");
+                const name = document.createElement("span");
+                name.textContent = t;
+
+                const btn = document.createElement("button");
+                btn.textContent = "Посмотреть данные";
+                btn.onclick = () => loadTableData(t);
+
+                li.appendChild(name);
+                li.appendChild(btn);
+                ul.appendChild(li);
+            });
+
+            block.innerHTML = "";
+            block.appendChild(ul);
+        } catch (e) {
+            block.innerHTML = `<p class="muted">Ошибка загрузки списка: ${e}</p>`;
+        }
+    }
+
+    function escapeHtml(v) {
+        const s = String(v ?? "");
+        return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+    }
+
+    async function loadTableData(table) {
+        const limit = document.getElementById("limit").value.trim() || "50";
+        const offset = document.getElementById("offset").value.trim() || "0";
+
+        const target = document.getElementById("tableData");
+        target.innerHTML = `<p class="muted">Загрузка данных из ${escapeHtml(table)}...</p>`;
+
+        try {
+            const res = await fetch(`/tables/${encodeURIComponent(table)}?limit=${encodeURIComponent(limit)}&offset=${encodeURIComponent(offset)}`);
+            const data = await res.json();
+
+            if (data.error) {
+                target.innerHTML = `<pre>${escapeHtml(JSON.stringify(data, null, 2))}</pre>`;
+                return;
+            }
+
+            const cols = data.columns || [];
+            const rows = data.rows || [];
+
+            if (!cols.length) {
+                target.innerHTML = `<p class="muted">Нет колонок/данных.</p>`;
+                return;
+            }
+
+            let html = `<p class="muted"><b>${escapeHtml(data.schema)}.${escapeHtml(table)}</b> | rows shown: ${rows.length} | limit=${escapeHtml(data.limit)} offset=${escapeHtml(data.offset)}</p>`;
+            html += `<table><thead><tr>`;
+            cols.forEach(c => { html += `<th>${escapeHtml(c)}</th>`; });
+            html += `</tr></thead><tbody>`;
+
+            rows.forEach(r => {
+                html += `<tr>`;
+                cols.forEach((_, i) => {
+                    html += `<td>${escapeHtml(r[i])}</td>`;
+                });
+                html += `</tr>`;
+            });
+
+            html += `</tbody></table>`;
+            target.innerHTML = html;
+        } catch (e) {
+            target.innerHTML = `<p class="muted">Ошибка: ${escapeHtml(e)}</p>`;
+        }
+    }
+
+    // initial load
+    refreshTables();
+</script>
+
+</body>
+</html>
